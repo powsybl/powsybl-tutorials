@@ -6,21 +6,21 @@ layout: default
 
 This tutorial shows how to use the PowSyBl Dynamic Security Analysis API with the Dynawo algorithms provider. A dynamic security analysis runs a time-domain simulation for each contingency and checks the simulated states against configured security criteria.
 
-The example uses the IEEE 14 network and the `DynawoSecurityAnalysis` class in the `dynawo` tutorial module. It simulates 2 contingencies, one is the loss of a line and the other is the loss of a generator, with a common line-disconnection event in each simulation.
+The example uses the IEEE 14 network and the `DynawoSecurityAnalysis` class in the `dynawo` tutorial module. It simulates 2 contingencies (the loss of a line on one of its two sides, and the loss of a generator).
 
 ## What will you build?
 
 You will write a Java application that:
 1. Creates a `DynawoSecurityAnalysisProvider` configured with the local Dynawo algorithms installation.
 2. Loads the IEEE 14 network (`IEEE14.iidm`) and assigns dynamic models using a Groovy script.
-3. Defines line and generator contingencies, plus a common event applied in every simulation.
+3. Defines line and generator contingencies.
 4. Configures Dynawo model, network, solver, and security criteria files.
 5. Runs the analysis over a 100 second window and prints the pre-contingency and post-contingency results as text and JSON.
 
 ```text
 Network + dynamic models
           +
-Contingencies + common events
+Contingencies
           +
 Dynawo parameters + security criteria
           |
@@ -69,9 +69,9 @@ The parameter files and criteria file are loaded from `src/main/resources/config
 
 The example reads `IEEE14.iidm` and uses `GroovyDynamicModelsSupplier` to load the model associations from `dynamicModels.groovy`. That script maps loads and generators in the static network to Dynawo models and parameter sets IDs. Each equipment ID and parameter set referenced by the script must exist in the network and in the parameter files.
 
-### Define contingencies and common events
+### Define contingencies
 
-The example defines two contingencies:
+The example defines three contingencies: the loss of a line on one of its two sides (the voltage level ID (`_BUS____5_VL`) selects the side to open), and the loss of a generator:
 
 ```java
 List<Contingency> contingencies = List.of(
@@ -81,8 +81,6 @@ ContingenciesProvider contingenciesProvider = n -> contingencies;
 ```
 
 The `ContingenciesProvider` supplies this list to the analysis. The IDs must match equipment in `IEEE14.iidm`.
-
-An `EventModelsSupplier` adds a disconnection of line `_BUS____9-BUS___10-1_AC` at 10 seconds to every simulation. This common event is separate from the contingency: it is replayed along with each contingency. The example also applies each contingency after a 10-second delay, so both operations are scheduled at the same simulation time; adjust either time if that is not the intended scenario.
 
 ### Configure Dynawo parameters and security criteria
 
@@ -106,7 +104,7 @@ The dynamic simulation window is set to 0–100 seconds. `DynamicSecurityAnalysi
 
 ### Run the analysis and inspect results
 
-`DynamicSecurityAnalysisRunParameters` combines the analysis parameters, common-event supplier, and local computation manager. The provider runs the analysis asynchronously; `.join()` waits for the result:
+`DynamicSecurityAnalysisRunParameters` combines the analysis parameters and local computation manager. The provider runs the analysis asynchronously; `.join()` waits for the result:
 
 ```java
 SecurityAnalysisResult result = provider.run(
@@ -146,7 +144,7 @@ The console output contains a summary for the pre-contingency state and for each
 
 ## Summary
 
-This tutorial demonstrates how to run a Dynawo dynamic security analysis from Java: load a network and its dynamic models, define contingencies and common events, configure the simulation and security criteria, and inspect results for each simulated case.
+This tutorial demonstrates how to run a Dynawo dynamic security analysis from Java: load a network and its dynamic models, define contingencies, configure the simulation and security criteria, and inspect results for each simulated case.
 
 ## Going further
 

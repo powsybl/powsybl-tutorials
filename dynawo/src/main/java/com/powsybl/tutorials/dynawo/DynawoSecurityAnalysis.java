@@ -7,19 +7,15 @@
  */
 package com.powsybl.tutorials.dynawo;
 
-import com.powsybl.computation.ComputationManager;
-import com.powsybl.computation.local.LocalComputationManager;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingenciesProvider;
 import com.powsybl.dynamicsimulation.DynamicSimulationParameters;
-import com.powsybl.dynamicsimulation.EventModelsSupplier;
 import com.powsybl.dynamicsimulation.groovy.DynamicModelGroovyExtension;
 import com.powsybl.dynamicsimulation.groovy.GroovyDynamicModelsSupplier;
 import com.powsybl.dynamicsimulation.groovy.GroovyExtension;
 import com.powsybl.dynawo.DynawoSimulationParameters;
 import com.powsybl.dynawo.DynawoSimulationProvider;
 import com.powsybl.dynawo.algorithms.DynawoAlgorithmsConfig;
-import com.powsybl.dynawo.models.events.EventDisconnectionBuilder;
 import com.powsybl.dynawo.security.DynawoSecurityAnalysisProvider;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VariantManagerConstants;
@@ -70,22 +66,15 @@ public final class DynawoSecurityAnalysis {
             GroovyExtension.find(DynamicModelGroovyExtension.class, DynawoSimulationProvider.NAME));
 
         // List of contingencies to simulate, giving the network state after each contingency.
-        // Here: loss of a line, then loss of a generator. The ids come from the IIDM network.
+        // Here:
+        // - loss of a line on one side (side of the voltage level _BUS____5_VL)
+        // - loss of a generator.
         List<Contingency> contingencies = List.of(
             Contingency.line("_BUS____1-BUS____5-1_AC", "_BUS____5_VL"),
             Contingency.generator("_GEN____2_SM"));
 
         // A ContingenciesProvider transforms the network into a list of contingencies; here the list is static.
         ContingenciesProvider contingenciesProvider = n -> contingencies;
-
-        // In addition to contingencies, we can inject dated events (triggers, short circuits…) replayed
-        // in EACH simulation. Here, we disconnect a line at t = 10 s. Use EventModelsSupplier.empty()
-        // if you don't have any events.
-        EventModelsSupplier eventModelsSupplier = (n, reportNode) -> List.of(
-            EventDisconnectionBuilder.of(n, reportNode)
-                .staticId("_BUS____9-BUS___10-1_AC")
-                .startTime(10)
-                .build());
 
         // Configure Dynawo parameter sets (.par), the solver, and especially the criteria file (.crt):
         DynawoSimulationParameters dynawoSimulationParameters = new DynawoSimulationParameters();
@@ -110,11 +99,8 @@ public final class DynawoSecurityAnalysis {
         parameters.getDynamicSimulationParameters()
             .addExtension(DynawoSimulationParameters.class, dynawoSimulationParameters);
 
-        ComputationManager computationManager = LocalComputationManager.getDefault();
         DynamicSecurityAnalysisRunParameters runParameters = new DynamicSecurityAnalysisRunParameters()
-            .setDynamicSecurityAnalysisParameters(parameters)
-            .setEventModelsSupplier(eventModelsSupplier)
-            .setComputationManager(computationManager);
+            .setDynamicSecurityAnalysisParameters(parameters);
 
         // Run the analysis
         SecurityAnalysisResult result = provider.run(
@@ -130,8 +116,6 @@ public final class DynawoSecurityAnalysis {
         SecurityAnalysisResultSerializer.write(result, json);
         System.out.println("\n===== Full result (JSON) =====");
         System.out.println(json);
-
-        computationManager.close();
     }
 
     /** Pretty print the pre-contingency status and each contingency with its potential limit violations. */

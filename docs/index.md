@@ -33,6 +33,7 @@ Network modifications in Groovy<network_modifications_groovy.md>
 - [Create the Java code to run power flows](loadflow.md): Learn how to create the Java code to setup and run power flows
 - [Create the Java code to run sensitivity analyses](sensitivity-analysis.md): Learn how to create the Java code to setup and run sensitivity analyses
 - [Create the Java code to run dynamic simulations](dynawo/dynamic-simulation.md): Learn how to setup and run time-domain dynamic simulations with Dynawo
+- [Create the Java code to run dynamic security analyses](dynawo/dynamic-security-analysis.md): Learn how to setup and run dynamic security analyses with Dynawo
 - [Security analyses](security-analysis.md): Learn how to use security analyses
 
 ## Topology

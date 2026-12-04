@@ -1,5 +1,5 @@
 import com.powsybl.iidm.modification.topology.CreateFeederBayBuilder
-import com.powsybl.iidm.network.extensions.FourSubstationsNodeBreakerWithExtensionsFactory
+import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerWithExtensionsFactory
 
 // Load network
 network = FourSubstationsNodeBreakerWithExtensionsFactory.create()
@@ -18,5 +18,6 @@ modification = new CreateFeederBayBuilder()
 modification.apply(network)
 
 // Export network
-saveNetwork("XIIDM", network, null, "/tmp/node_breaker_with_new_load.xiidm")
+outputFile = new File(System.getProperty("java.io.tmpdir"), "node_breaker_with_new_load.xiidm")
+saveNetwork("XIIDM", network, null, outputFile.absolutePath)
 

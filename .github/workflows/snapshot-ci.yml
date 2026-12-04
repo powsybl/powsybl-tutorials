@@ -1,0 +1,452 @@
+name: Snapshot CI
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '40 3 * * *'
+
+jobs:
+  build_powsybl-tutorials:
+    name: Build ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    outputs:
+      core-version: ${{ env.CORE_VERSION }}
+      powsybl-tutorials-branch: ${{ env.POWSYBL_TUTORIALS_BRANCH }}
+
+    strategy:
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+      fail-fast: false
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      # Setup Java 21
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      # Define scripts path
+      - name: Set up script path
+        env:
+          MATRIX_OS: ${{ matrix.os }}
+        run: |
+          SCRIPTS_PATH="${GITHUB_WORKSPACE}/scripts/.github/workflows/scripts"
+          if [[ "$MATRIX_OS" == *"windows"* ]]; then
+            SCRIPTS_PATH=$(echo "$SCRIPTS_PATH" | sed 's/\\/\//g')
+          fi
+          printf 'SCRIPTS_PATH=%s\n' "$SCRIPTS_PATH" >> "$GITHUB_ENV"
+
+      # Checkout scripts
+      # The scripts are located in the workflow folder of the repository
+      # They are necessary for checking out the integration branch if it exists
+      - name: Checkout scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github
+          sparse-checkout-cone-mode: false
+          path: scripts
+
+      - name: Enable long paths in Git for Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: git config --global core.longpaths true
+
+      # Build powsybl-core
+      - name: Detect which powsybl-core reference to use
+        run: ./check_core_ref.sh
+        working-directory: ${{ env.SCRIPTS_PATH }}
+
+      - name: Checkout core sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: powsybl/powsybl-core
+          ref: ${{ env.CORE_REF }}
+          path: powsybl-core
+
+      - name: Build powsybl-core
+        run: mvn -batch-mode --no-transfer-progress clean install -DskipTests
+        working-directory: ./powsybl-core
+
+      - name: Get powsybl-core version
+        run: echo "CORE_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
+        working-directory: ./powsybl-core
+
+      # Build Open-Loadflow
+      - name: Checking for powsybl-open-loadflow snapshot branch
+        env:
+          SCRIPTS_PATH: ${{ env.SCRIPTS_PATH }}
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+        run: '"$SCRIPTS_PATH/check_snapshot_branch.sh" "https://github.com/powsybl/powsybl-open-loadflow.git" "$CORE_VERSION"'
+
+      - name: Checkout powsybl-open-loadflow sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: powsybl/powsybl-open-loadflow
+          ref: ${{ env.SNAPSHOT_BRANCH }}
+          path: powsybl-open-loadflow
+
+      - name: Change core version in pom.xml
+        env:
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+        run: mvn versions:set-property -Dproperty=powsybl-core.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
+        working-directory: ./powsybl-open-loadflow
+
+      - name: Build powsybl-open-loadflow
+        id: build_olf
+        run: mvn -batch-mode --no-transfer-progress clean install
+        working-directory: ./powsybl-open-loadflow
+
+      - name: Get OLF_VERSION
+        run: echo "OLF_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
+        working-directory: ./powsybl-open-loadflow
+
+      # Build powsybl-diagram
+      - name: Checking for diagram snapshot branch
+        env:
+          SCRIPTS_PATH: ${{ env.SCRIPTS_PATH }}
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+        run: '"$SCRIPTS_PATH/check_snapshot_branch.sh" "https://github.com/powsybl/powsybl-diagram.git" "$CORE_VERSION"'
+
+      - name: Checkout diagram sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: powsybl/powsybl-diagram
+          ref: ${{ env.SNAPSHOT_BRANCH }}
+          path: powsybl-diagram
+
+      - name: Change core version in pom.xml
+        env:
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+        run: mvn versions:set-property -Dproperty=powsybl-core.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
+        working-directory: ./powsybl-diagram
+
+      - name: Build powsybl-diagram
+        id: build_diagram
+        run: mvn -batch-mode --no-transfer-progress clean install
+        working-directory: ./powsybl-diagram
+
+      - name: Get DIAGRAM_VERSION version
+        run: echo "DIAGRAM_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
+        working-directory: ./powsybl-diagram
+
+      # Build powsybl-entsoe
+      - name: Checking for powsybl-entsoe snapshot branch
+        env:
+          SCRIPTS_PATH: ${{ env.SCRIPTS_PATH }}
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+        run: '"$SCRIPTS_PATH/check_snapshot_branch.sh" "https://github.com/powsybl/powsybl-entsoe.git" "$CORE_VERSION"'
+
+      - name: Checkout powsybl-entsoe sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: powsybl/powsybl-entsoe
+          ref: ${{ env.SNAPSHOT_BRANCH }}
+          path: powsybl-entsoe
+
+      - name: Change core/loadflow version in pom.xml
+        env:
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+          OLF_VERSION: ${{ env.OLF_VERSION }}
+        run: |
+          mvn versions:set-property -Dproperty=powsyblcore.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsyblopenloadflow.version "-DnewVersion=$OLF_VERSION" -DgenerateBackupPoms=false
+        working-directory: ./powsybl-entsoe
+
+      - name: Build powsybl-entsoe
+        id: build_entsoe
+        run: mvn -batch-mode --no-transfer-progress clean install
+        working-directory: ./powsybl-entsoe
+
+      - name: Get ENTSOE_VERSION
+        run: echo "ENTSOE_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
+        working-directory: ./powsybl-entsoe
+
+      # Build powsybl-open-rao
+      - name: Checking for powsybl-open-rao snapshot branch
+        env:
+          SCRIPTS_PATH: ${{ env.SCRIPTS_PATH }}
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+        run: '"$SCRIPTS_PATH/check_snapshot_branch.sh" "https://github.com/powsybl/powsybl-open-rao.git" "$CORE_VERSION"'
+
+      - name: Checkout powsybl-open-rao sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: powsybl/powsybl-open-rao
+          ref: ${{ env.SNAPSHOT_BRANCH }}
+          path: powsybl-openrao
+
+      - name: Change core/entsoe/loadflow version in pom.xml
+        env:
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+          ENTSOE_VERSION: ${{ env.ENTSOE_VERSION }}
+          OLF_VERSION: ${{ env.OLF_VERSION }}
+        run: |
+          mvn versions:set-property -Dproperty=powsybl.core.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl.entsoe.version "-DnewVersion=$ENTSOE_VERSION" -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl.openloadflow.version "-DnewVersion=$OLF_VERSION" -DgenerateBackupPoms=false
+        working-directory: ./powsybl-openrao
+
+      - name: Build powsybl-open-rao
+        id: build_rao
+        run: mvn -batch-mode --no-transfer-progress clean install
+        working-directory: ./powsybl-openrao
+
+      - name: Get OPENRAO_VERSION
+        run: echo "OPENRAO_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
+        working-directory: ./powsybl-openrao
+
+      # Build powsybl-dynawo
+      - name: Checking for powsybl-dynawo snapshot branch
+        env:
+          SCRIPTS_PATH: ${{ env.SCRIPTS_PATH }}
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+        run: '"$SCRIPTS_PATH/check_snapshot_branch.sh" "https://github.com/powsybl/powsybl-dynawo.git" "$CORE_VERSION"'
+
+      - name: Checkout powsybl-dynawo sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: powsybl/powsybl-dynawo
+          ref: ${{ env.SNAPSHOT_BRANCH }}
+          path: powsybl-dynawo
+
+      - name: Change core version in pom.xml
+        env:
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+        run: mvn versions:set-property -Dproperty=powsybl-core.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
+        working-directory: ./powsybl-dynawo
+
+      - name: Build powsybl-dynawo
+        id: build_dynawo
+        run: mvn -batch-mode --no-transfer-progress clean install
+        working-directory: ./powsybl-dynawo
+
+      - name: Get DYNAWO_VERSION
+        run: echo "DYNAWO_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
+        working-directory: ./powsybl-dynawo
+
+      # Checkout powsybl-dependencies
+      - name: Checkout powsybl-dependencies sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: powsybl/powsybl-dependencies
+          ref: main
+          path: powsybl-dependencies
+
+      # Update or install powsybl-dependencies
+      - name: Update powsybl-dependencies versions
+        run: |
+          mvn versions:set-property -Dproperty=powsybl-open-loadflow.version "-DnewVersion=$OLF_VERSION" -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl-core.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl-diagram.version "-DnewVersion=$DIAGRAM_VERSION" -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl-dynawo.version "-DnewVersion=$DYNAWO_VERSION" -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl-entsoe.version "-DnewVersion=$ENTSOE_VERSION" -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl-open-rao.version "-DnewVersion=$OPENRAO_VERSION" -DgenerateBackupPoms=false
+        working-directory: ./powsybl-dependencies
+
+      - name: Install powsybl-dependencies
+        id: build_dependencies
+        run: mvn -batch-mode --no-transfer-progress clean install
+        working-directory: ./powsybl-dependencies
+
+      - name: Get DEPENDENCIES_VERSION
+        run: echo "DEPENDENCIES_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
+        working-directory: ./powsybl-dependencies
+
+      # Build powsybl-metrix-mapping
+      - name: Checking for powsybl-metrix snapshot branch
+        env:
+          SCRIPTS_PATH: ${{ env.SCRIPTS_PATH }}
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+        run: '"$SCRIPTS_PATH/check_snapshot_branch.sh" "https://github.com/powsybl/powsybl-metrix.git" "$CORE_VERSION"'
+
+      - name: Checkout powsybl-metrix sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: powsybl/powsybl-metrix
+          ref: ${{ env.SNAPSHOT_BRANCH }}
+          path: powsybl-metrix
+
+      - name: Change core version in pom.xml
+        env:
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+        run: mvn versions:set-property -Dproperty=powsybl-core.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
+        working-directory: ./powsybl-metrix
+
+      - name: Build powsybl-metrix-mapping
+        id: build_powsybl-metrix-mapping
+        run: mvn -batch-mode --no-transfer-progress --projects metrix-mapping --also-make clean install
+        working-directory: ./powsybl-metrix
+
+      - name: Get METRIX_VERSION
+        run: echo "METRIX_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
+        working-directory: ./powsybl-metrix
+
+      # Build powsybl-tutorials
+      - name: Checking for powsybl-tutorials snapshot branch
+        env:
+          SCRIPTS_PATH: ${{ env.SCRIPTS_PATH }}
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+        run: '"$SCRIPTS_PATH/check_snapshot_branch.sh" "https://github.com/powsybl/powsybl-tutorials.git" "$CORE_VERSION"'
+
+      - name: Fallback to current branch when no ci_ref branch
+        env:
+          POWSYBL_TUTORIALS_BRANCH: ${{ (env.SNAPSHOT_BRANCH != 'main' && env.SNAPSHOT_BRANCH) || github.ref_name }}"
+        run: |
+          printf 'POWSYBL_TUTORIALS_BRANCH=%s\n' "$POWSYBL_TUTORIALS_BRANCH" >> "$GITHUB_ENV"
+
+      - name: Checkout powsybl-tutorials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: powsybl/powsybl-tutorials
+          ref: ${{ env.POWSYBL_TUTORIALS_BRANCH  }}
+          path: powsybl-tutorials
+
+      - name: Update java/pom.xml
+        env:
+          CORE_VERSION: ${{ env.CORE_VERSION }}
+          DEPENDENCIES_VERSION: ${{ env.DEPENDENCIES_VERSION }}
+          METRIX_VERSION: ${{ env.METRIX_VERSION }}
+        run: |
+            mvn versions:set-property -Dproperty=powsybl-core.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
+            mvn versions:set-property -Dproperty=powsybl-dependencies.version "-DnewVersion=$DEPENDENCIES_VERSION" -DgenerateBackupPoms=false
+            mvn versions:set-property -Dproperty=powsybl.metrix.version "-DnewVersion=$METRIX_VERSION" -DgenerateBackupPoms=false
+        working-directory: ./powsybl-tutorials
+
+      - name: Build tutorials
+        id: build_tutorials
+        working-directory: ./powsybl-tutorials
+        run: mvn --batch-mode --no-transfer-progress --activate-profiles extra-packages package
+
+      - name: Run tutorials except iTools
+        id: run_tutorials
+        working-directory: ./powsybl-tutorials
+        run: mvn --batch-mode --no-transfer-progress --projects '!,!itools-packager,!count-network-lines' exec:exec@run
+
+      - name: Run iTools tutorials
+        id: run_itools
+        if: runner.os != 'Windows'
+        working-directory: ./powsybl-tutorials
+        run: itools-packager/run-itools-examples.sh
+
+      - name: Run iTools tutorials on Windows
+        id: run_itools_windows
+        if: runner.os == 'Windows'
+        working-directory: ./powsybl-tutorials
+        shell: cmd
+        run: call itools-packager\run-itools-examples.bat
+
+      - name: Store job result
+        if: always()
+        env:
+          MATRIX_OS: ${{ matrix.os }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          echo "$MATRIX_OS=$JOB_STATUS" >> "job_result_$MATRIX_OS.txt"
+
+      - name: Upload job result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: job-results_${{ matrix.os }}
+          path: job_result_${{ matrix.os }}.txt
+
+  # Slack notification
+  notify_slack:
+    needs: build_powsybl-tutorials
+    runs-on: ubuntu-latest
+    if: ${{ always() && needs.build_powsybl-tutorials.result != 'success' }}
+    steps:
+      - name: Download job results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+
+      - name: Combine job results
+        run: |
+          for dir in job-results_*; do
+            cat "$dir"/* >> combined_job_results.txt
+          done
+
+      - name: Determine workflow status
+        id: workflow_status
+        env:
+          JOB_STATUS: ${{ needs.build_powsybl-tutorials.result }}
+        run: |
+          if [[ "$JOB_STATUS" == "success" ]]; then
+            printf 'icon=✅\n' >> "$GITHUB_OUTPUT"
+            printf 'status=Successful\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'icon=❌\n' >> "$GITHUB_OUTPUT"
+            printf 'status=Failed\n' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Format job results
+        id: format_results
+        run: |
+          formatted=""
+          while IFS='=' read -r os status; do
+            icon=$([ "$status" == "success" ] && echo ":white_check_mark:" || echo ":x:")
+            formatted+="${icon} Build powsybl-tutorials on *${os}*\\n"
+          done < combined_job_results.txt
+          echo "formatted_results=${formatted%\\n}" >> $GITHUB_OUTPUT
+
+      - name: Prepare Slack payload
+        id: prepare_payload
+        env:
+          WORKFLOW_STATUS: ${{ steps.workflow_status.outputs.status }}
+          WORKFLOW_ICON: ${{ steps.workflow_status.outputs.icon }}
+          TUTORIALS_BRANCH: ${{ needs.build_powsybl-tutorials.outputs.powsybl-tutorials-branch }}
+          CORE_VERSION: ${{ needs.build_powsybl-tutorials.outputs.core-version }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          FORMATTED_RESULTS: ${{ steps.format_results.outputs.formatted_results }}
+        run: |
+          payload=$(jq -cn \
+            --arg status "$WORKFLOW_STATUS" \
+            --arg icon "$WORKFLOW_ICON" \
+            --arg branch "$TUTORIALS_BRANCH" \
+            --arg core_version "$CORE_VERSION" \
+            --arg repository "$REPOSITORY" \
+            --arg run_id "$RUN_ID" \
+            --arg results "$FORMATTED_RESULTS" \
+            '{
+              attachments: [{
+                color: (if $status == "Successful" then "#319f4b" else "#f64538" end),
+                blocks: ([{
+                  type: "section",
+                  text: {
+                    type: "mrkdwn",
+                    text: ($icon + " *" + $status + " workflow: Snapshot-CI on <https://github.com/powsybl/powsybl-tutorials|powsybl-tutorials>*\n\nBranch built: " + $branch + "\nPowSyBl-Core version used: " + $core_version + (if $status == "Successful" then "\n\nSee logs on <https://github.com/" + $repository + "/actions/runs/" + $run_id + "|GitHub>" else "" end))
+                  }
+                }] + (if $status == "Successful" then [] else [
+                  {type: "divider"},
+                  {
+                    type: "section",
+                    text: {
+                      type: "mrkdwn",
+                      text: ("*Workflow details:*\n\n" + $results + "\n\n@channel - See logs on <https://github.com/" + $repository + "/actions/runs/" + $run_id + "|GitHub>")
+                    }
+                  }
+                ] end))
+              }]
+            }')
+          printf 'payload=%s\n' "$payload" >> "$GITHUB_OUTPUT"
+
+      - name: Echo payload
+        env:
+          PAYLOAD: ${{ steps.prepare_payload.outputs.payload }}
+        run: |
+          printf 'payload=%s\n' "$PAYLOAD"
+
+      - name: Send Slack Notification
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        if: ${{ steps.workflow_status.outputs.status != 'Successful' || github.event_name == 'workflow_dispatch' }}
+        with:
+          webhook: ${{ secrets.SLACK_POWSYBL_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: ${{ steps.prepare_payload.outputs.payload }}

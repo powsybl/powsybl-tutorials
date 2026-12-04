@@ -70,5 +70,45 @@
         </dependency>
     </dependencies>
 
-</project>
+    <profiles>
+        <!--
+            A profile that adds extra packages to iTools.
+            It adds the count-network-lines command example, scripting, and IIDM dependencies (scripting, modification, test, implementation, and serialization dependencies).
+        -->
+        <profile>
+            <id>extra-packages</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.powsybl.tutorials</groupId>
+                    <artifactId>powsybl-count-network-lines</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>com.powsybl</groupId>
+                    <artifactId>powsybl-scripting</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>com.powsybl</groupId>
+                    <artifactId>powsybl-iidm-scripting</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>com.powsybl</groupId>
+                    <artifactId>powsybl-iidm-modification</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>com.powsybl</groupId>
+                    <artifactId>powsybl-iidm-test</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>com.powsybl</groupId>
+                    <artifactId>powsybl-iidm-impl</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>com.powsybl</groupId>
+                    <artifactId>powsybl-iidm-serde</artifactId>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 
+</project>

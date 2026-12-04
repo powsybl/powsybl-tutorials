@@ -32,4 +32,5 @@ modification = new CreateBranchFeederBaysBuilder()
 modification.apply(network)
 
 // Export network
-saveNetwork("XIIDM", network, null, "/tmp/node_breaker_with_new_line.xiidm")
+outputFile = new File(System.getProperty("java.io.tmpdir"), "node_breaker_with_new_line.xiidm")
+saveNetwork("XIIDM", network, null, outputFile.absolutePath)

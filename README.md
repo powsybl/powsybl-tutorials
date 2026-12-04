@@ -73,4 +73,4 @@ To run only the iTools smoke test through Maven, use:
 mvn -pl itools-packager compile exec:exec@run
 ```
 
-The smoke-test script builds the required iTools package and its reactor dependencies with the optional `smoke-test` profile before running the iTools commands and Groovy examples.
+The Java source-file runner builds the required iTools package and its reactor dependencies with the optional `smoke-test` profile, then checks the packaged iTools launcher, network line count, and Groovy examples.

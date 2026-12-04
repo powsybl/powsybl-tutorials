@@ -33,9 +33,10 @@
                             <goal>exec</goal>
                         </goals>
                         <configuration combine.self="override">
-                            <executable>bash</executable>
+                            <executable>java</executable>
                             <arguments>
-                                <argument>${project.basedir}/run-smoke-test.sh</argument>
+                                <argument>${project.basedir}/SmokeTest.java</argument>
+                                <argument>${project.basedir}</argument>
                             </arguments>
                         </configuration>
                     </execution>

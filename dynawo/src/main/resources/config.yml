@@ -1,7 +1,6 @@
 # This file is loaded when `powsybl.config.dirs` points to this resources directory.
 dynawo:
   homeDir: /path_to_folder/dynawo/dynawo
-  debug: true
 
 dynamic-simulation-default-parameters:
   startTime: 0

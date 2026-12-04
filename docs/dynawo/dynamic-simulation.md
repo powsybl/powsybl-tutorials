@@ -271,7 +271,7 @@ import com.powsybl.iidm.network.Load
 for (Bus bus : network.busBreakerView.buses) {
     fsv {
         id bus.id
-        variable "Upu_value"
+        variable "Upu"
     }
 }
 
@@ -284,13 +284,9 @@ for (Generator gen : network.generators) {
 }
 
 // Record active and reactive power for load _LOAD___2_EC
-for (Load load : network.loads) {
-    if (load.id == "_LOAD___2_EC") {
-        curve {
-            id load.id
-            variables "load_PPu", "load_QPu"
-        }
-    }
+curve {
+  id "_LOAD___2_EC"
+  variables "load_PPu", "load_QPu"
 }
 ```
 

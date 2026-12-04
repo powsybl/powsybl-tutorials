@@ -1,7 +1,7 @@
 ---
 layout: default
 ---
-
+# Dynawo simulations
 ```{toctree}
 ---
 maxdepth: 2

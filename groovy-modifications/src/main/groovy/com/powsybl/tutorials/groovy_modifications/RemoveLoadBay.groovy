@@ -1,5 +1,5 @@
 import com.powsybl.iidm.modification.topology.RemoveFeederBayBuilder
-import com.powsybl.iidm.network.extensions.FourSubstationsNodeBreakerWithExtensionsFactory
+import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerWithExtensionsFactory
 
 // Load network
 network = FourSubstationsNodeBreakerWithExtensionsFactory.create()

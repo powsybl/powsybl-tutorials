@@ -58,3 +58,19 @@ NHV1_NHV2_2,P1,P2,VLHV1,VLHV2,NHV1,NHV2,3.00000,33.0000,0.00000,0.000193000,0.00
 ```
 
 Alternatively, you can easily launch a tutorial from the root by using `mvn compile exec:exec@run -pl <TUTORIAL-FOLDER>` or import the projects in your favorite IDE and use its facilities to run code and start experimenting!
+
+To compile and run all tutorials, including the iTools commands and Groovy network-modification examples, use the script from the repository root:
+
+```
+./run-tutorials.sh
+```
+
+The script requires the JDK and Maven versions listed above. It exits with status `0` only when every build and tutorial run succeeds; otherwise, it stops at the first failure and returns a non-zero status.
+
+To run only the iTools smoke test through Maven, use:
+
+```
+mvn -pl itools-packager compile exec:exec@run
+```
+
+The smoke-test script builds the required iTools package and its reactor dependencies with the optional `smoke-test` profile before running the iTools commands and Groovy examples.

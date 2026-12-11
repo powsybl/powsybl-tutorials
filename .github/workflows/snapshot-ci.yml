@@ -179,8 +179,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: powsybl/powsybl-open-rao
-#          ref: ${{ env.SNAPSHOT_BRANCH }}
-          ref: "main"
+          ref: ${{ env.SNAPSHOT_BRANCH }}
           path: powsybl-openrao
 
       - name: Change core/entsoe/loadflow version in pom.xml
@@ -392,9 +391,13 @@ jobs:
           formatted=""
           while IFS='=' read -r os status; do
             icon=$([ "$status" == "success" ] && echo ":white_check_mark:" || echo ":x:")
-            formatted+="${icon} Build powsybl-tutorials on *${os}*\\n"
+            formatted+="${icon} Build powsybl-tutorials on *${os}*"$'\n'
           done < combined_job_results.txt
-          echo "formatted_results=${formatted%\\n}" >> $GITHUB_OUTPUT
+          {
+            printf 'formatted_results<<EOF\n'
+            printf '%s\n' "${formatted%$'\n'}"
+            printf 'EOF\n'
+          } >> "$GITHUB_OUTPUT"
 
       - name: Prepare Slack payload
         id: prepare_payload

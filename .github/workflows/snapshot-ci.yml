@@ -298,7 +298,7 @@ jobs:
 
       - name: Fallback to current branch when no ci_ref branch
         env:
-          POWSYBL_TUTORIALS_BRANCH: ${{ (env.SNAPSHOT_BRANCH != 'main' && env.SNAPSHOT_BRANCH) || github.ref_name }}"
+          POWSYBL_TUTORIALS_BRANCH: ${{ (env.SNAPSHOT_BRANCH != 'main' && env.SNAPSHOT_BRANCH) || github.ref_name }}
         run: |
           printf 'POWSYBL_TUTORIALS_BRANCH=%s\n' "$POWSYBL_TUTORIALS_BRANCH" >> "$GITHUB_ENV"
 

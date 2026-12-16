@@ -2,14 +2,16 @@
 setlocal
 
 set "MODULE_DIR=%~dp0"
-set "ROOT_DIR=%MODULE_DIR%.."
-for %%I in ("%MODULE_DIR:~0,-1%") do set "MODULE_NAME=%%~nxI"
-set "ITOOLS=%MODULE_DIR%target\powsybl\bin\itools.bat"
+rem strip the final '\'
+set "MODULE_DIR=%MODULE_DIR:~0,-1%"
+set "ROOT_DIR=%MODULE_DIR%\.."
+for %%I in ("%MODULE_DIR%") do set "MODULE_NAME=%%~nxI"
+set "ITOOLS=%MODULE_DIR%\target\powsybl\bin\itools.bat"
 set "NETWORK_FILE=%ROOT_DIR%\security-analysis\src\main\resources\network.xiidm"
 
 if not exist "%ITOOLS%" goto :not_packaged
 if exist "%ITOOLS%\" goto :not_packaged
-dir /b /a:-d "%MODULE_DIR%target\powsybl\share\java\powsybl-count-network-lines-*.jar" >nul 2>&1 && goto :run_examples
+dir /b /a:-d "%MODULE_DIR%\target\powsybl\share\java\powsybl-count-network-lines-*.jar" >nul 2>&1 && goto :run_examples
 
 :not_packaged
 echo ERROR: iTools must be packaged first, with profile "extra-packages" enabled. Execute command: 1>&2

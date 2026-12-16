@@ -78,34 +78,34 @@ jobs:
         run: echo "CORE_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
         working-directory: ./powsybl-core
 
-      # Build Open-Loadflow
-      - name: Checking for powsybl-open-loadflow snapshot branch
+      # Build Network Analysis
+      - name: Checking for powsybl-network-analysis snapshot branch
         env:
           SCRIPTS_PATH: ${{ env.SCRIPTS_PATH }}
           CORE_VERSION: ${{ env.CORE_VERSION }}
-        run: '"$SCRIPTS_PATH/check_snapshot_branch.sh" "https://github.com/powsybl/powsybl-open-loadflow.git" "$CORE_VERSION"'
+        run: '"$SCRIPTS_PATH/check_snapshot_branch.sh" "https://github.com/powsybl/powsybl-network-analysis.git" "$CORE_VERSION"'
 
-      - name: Checkout powsybl-open-loadflow sources
+      - name: Checkout powsybl-network-analysis sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: powsybl/powsybl-open-loadflow
+          repository: powsybl/powsybl-network-analysis
           ref: ${{ env.SNAPSHOT_BRANCH }}
-          path: powsybl-open-loadflow
+          path: powsybl-network-analysis
 
       - name: Change core version in pom.xml
         env:
           CORE_VERSION: ${{ env.CORE_VERSION }}
         run: mvn versions:set-property -Dproperty=powsybl-core.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
-        working-directory: ./powsybl-open-loadflow
+        working-directory: ./powsybl-network-analysis
 
-      - name: Build powsybl-open-loadflow
-        id: build_olf
+      - name: Build powsybl-network-analysis
+        id: build_pna
         run: mvn -batch-mode --no-transfer-progress clean install
-        working-directory: ./powsybl-open-loadflow
+        working-directory: ./powsybl-network-analysis
 
-      - name: Get OLF_VERSION
-        run: echo "OLF_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
-        working-directory: ./powsybl-open-loadflow
+      - name: Get PNA_VERSION
+        run: echo "PNA_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
+        working-directory: ./powsybl-network-analysis
 
       # Build powsybl-diagram
       - name: Checking for diagram snapshot branch
@@ -150,13 +150,13 @@ jobs:
           ref: ${{ env.SNAPSHOT_BRANCH }}
           path: powsybl-entsoe
 
-      - name: Change core/loadflow version in pom.xml
+      - name: Change version in pom.xml
         env:
           CORE_VERSION: ${{ env.CORE_VERSION }}
-          OLF_VERSION: ${{ env.OLF_VERSION }}
+          PNA_VERSION: ${{ env.PNA_VERSION }}
         run: |
           mvn versions:set-property -Dproperty=powsyblcore.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
-          mvn versions:set-property -Dproperty=powsyblopenloadflow.version "-DnewVersion=$OLF_VERSION" -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl-network-analysis.version "-DnewVersion=$PNA_VERSION" -DgenerateBackupPoms=false
         working-directory: ./powsybl-entsoe
 
       - name: Build powsybl-entsoe
@@ -182,15 +182,15 @@ jobs:
           ref: ${{ env.SNAPSHOT_BRANCH }}
           path: powsybl-openrao
 
-      - name: Change core/entsoe/loadflow version in pom.xml
+      - name: Change version in pom.xml
         env:
           CORE_VERSION: ${{ env.CORE_VERSION }}
           ENTSOE_VERSION: ${{ env.ENTSOE_VERSION }}
-          OLF_VERSION: ${{ env.OLF_VERSION }}
+          PNA_VERSION: ${{ env.PNA_VERSION }}
         run: |
           mvn versions:set-property -Dproperty=powsybl.core.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
           mvn versions:set-property -Dproperty=powsybl.entsoe.version "-DnewVersion=$ENTSOE_VERSION" -DgenerateBackupPoms=false
-          mvn versions:set-property -Dproperty=powsybl.openloadflow.version "-DnewVersion=$OLF_VERSION" -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl.network-analysis.version "-DnewVersion=$PNA_VERSION" -DgenerateBackupPoms=false
         working-directory: ./powsybl-openrao
 
       - name: Build powsybl-open-rao
@@ -242,7 +242,7 @@ jobs:
       # Update or install powsybl-dependencies
       - name: Update powsybl-dependencies versions
         run: |
-          mvn versions:set-property -Dproperty=powsybl-open-loadflow.version "-DnewVersion=$OLF_VERSION" -DgenerateBackupPoms=false
+          mvn versions:set-property -Dproperty=powsybl-network-analysis.version "-DnewVersion=$PNA_VERSION" -DgenerateBackupPoms=false
           mvn versions:set-property -Dproperty=powsybl-core.version "-DnewVersion=$CORE_VERSION" -DgenerateBackupPoms=false
           mvn versions:set-property -Dproperty=powsybl-diagram.version "-DnewVersion=$DIAGRAM_VERSION" -DgenerateBackupPoms=false
           mvn versions:set-property -Dproperty=powsybl-dynawo.version "-DnewVersion=$DYNAWO_VERSION" -DgenerateBackupPoms=false
@@ -289,23 +289,29 @@ jobs:
         working-directory: ./powsybl-metrix
 
       # Build powsybl-tutorials
+      - name: Use current branch when workflow triggered by dispatch
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CURRENT_REF_NAME: ${{ github.ref_name }}
+        run:  printf 'SNAPSHOT_BRANCH=%s\n' "$CURRENT_REF_NAME" >> "$GITHUB_ENV"
+
       - name: Checking for powsybl-tutorials snapshot branch
+        if: github.event_name != 'workflow_dispatch'
         env:
           SCRIPTS_PATH: ${{ env.SCRIPTS_PATH }}
           CORE_VERSION: ${{ env.CORE_VERSION }}
         run: '"$SCRIPTS_PATH/check_snapshot_branch.sh" "https://github.com/powsybl/powsybl-tutorials.git" "$CORE_VERSION"'
 
-      - name: Fallback to current branch when no ci_ref branch
+      - name: Set POWSYBL_TUTORIALS_BRANCH
         env:
-          POWSYBL_TUTORIALS_BRANCH: ${{ (env.SNAPSHOT_BRANCH != 'main' && env.SNAPSHOT_BRANCH) || github.ref_name }}
-        run: |
-          printf 'POWSYBL_TUTORIALS_BRANCH=%s\n' "$POWSYBL_TUTORIALS_BRANCH" >> "$GITHUB_ENV"
+          SNAPSHOT_BRANCH: ${{ env.SNAPSHOT_BRANCH }}
+        run: printf 'POWSYBL_TUTORIALS_BRANCH=%s\n' "$SNAPSHOT_BRANCH" >> "$GITHUB_ENV"
 
       - name: Checkout powsybl-tutorials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: powsybl/powsybl-tutorials
-          ref: ${{ env.POWSYBL_TUTORIALS_BRANCH  }}
+          ref: ${{ env.POWSYBL_TUTORIALS_BRANCH }}
           path: powsybl-tutorials
 
       - name: Update java/pom.xml

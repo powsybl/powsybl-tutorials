@@ -63,5 +63,5 @@ To run the **iTools** examples, use:
 
 ```
 itools-packager/run-itools-examples.sh   # Linux, MacOS
-itools-packager/run-itools-examples.bat  # Windows
+itools-packager\run-itools-examples.bat  # Windows
 ```
